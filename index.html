@@ -30,7 +30,7 @@ a.log{display:inline-block;background:#2f6b4f;color:#fff;text-decoration:none;bo
 <p class="sub" id="sub"></p>
 <div class="card warn" id="note" hidden></div>
 <p id="logwrap" hidden><a class="log" id="log" target="_blank" rel="noopener">Log my week</a></p>
-<section class="card"><h2>The race</h2><div id="map"></div><p class="sub" id="team"></p></section>
+<section class="card"><h2>The race</h2><div id="map"></div><p class="sub" style="font-size:.75rem;margin:4px 0">Photo: <a href="https://commons.wikimedia.org/wiki/File:Salkantay_trek.jpg">Salkantay trek</a> by Apollo, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, cropped.</p><p class="sub" id="team"></p></section>
 <section class="card"><h2>Leaderboard</h2><div id="tabs"></div><div id="board"></div></section>
 <section class="card"><h2>Metres climbed, week by week</h2><div id="weekly"></div></section>
 </main>
@@ -41,6 +41,8 @@ const CONFIG = {
   formUrl: "https://docs.google.com/forms/d/1IK33nGyi7rHBYAB4rwy5PoxfIYgVvu1Tmn23mdO_rjc/viewform",       // Google Form link
   start: "2027-01-04",
   end: "2027-04-29",
+  // Photo behind the route. If it fails to load, the drawn mountains show instead.
+  photo: "https://commons.wikimedia.org/wiki/Special:FilePath/Salkantay_trek.jpg?width=1920",
   targetClimb: 15000 // metres per person to "reach" Machu Picchu
 };
 // ------------------------------
@@ -174,7 +176,9 @@ function drawMap(people){
   <linearGradient id="land" gradientUnits="userSpaceOnUse" x1="0" y1="140" x2="0" y2="${BASE}"><stop offset="0" stop-color="#8a7a5c"/><stop offset=".45" stop-color="#5d7a45"/><stop offset="1" stop-color="#2e4a2c"/></linearGradient>
   <clipPath id="frame"><rect width="${W}" height="${BASE}" rx="10"/></clipPath><clipPath id="head"><circle r="40"/></clipPath></defs>
   <g clip-path="url(#frame)"><rect width="${W}" height="${BASE}" fill="url(#sky)"/>${scenery}
-  <polygon points="0,${BASE} 0,${groundY(0)} ${pts} ${W},${groundY(end)} ${W},${BASE}" fill="url(#land)"/></g>
+  <image href="${CONFIG.photo}" width="${W}" height="${BASE}" preserveAspectRatio="xMidYMid slice" onerror="this.remove()"/>
+  <polygon points="0,${BASE} 0,${groundY(0)} ${pts} ${W},${groundY(end)} ${W},${BASE}" fill="url(#land)" fill-opacity=".45"/></g>
+  <polyline points="${pts}" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>
   <polyline points="${pts}" fill="none" stroke="#5a3d24" stroke-width="4" stroke-dasharray="9 4"/>`;
   ROUTE.forEach(([k,a,n],i)=>{
     s+=`<circle cx="${x(k)}" cy="${y(a)}" r="4.5" fill="#fff" stroke="#1f2a24" stroke-width="2"/>
@@ -191,7 +195,7 @@ function drawMap(people){
     placed.push({x:px,y:py});
     s+=`<line x1="${x(k)}" y1="${gy}" x2="${px}" y2="${py}" stroke="${p.colour}" stroke-width="3"/>
     <g transform="translate(${px},${py})"><title>${esc(p.name)}: ${fmt(p.climb)} m</title><circle r="29" fill="#fff"/>
-    <g transform="scale(.7)"><g clip-path="url(#head)"><circle r="40" fill="#dcebf5"/>${face(p)}</g></g>
+    <g transform="scale(.7)"><g clip-path="url(#head)"><circle r="40" fill="#dcebf5"/>${face(p)}<image href="faces/${p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-")}.png" x="-40" y="-40" width="80" height="80" preserveAspectRatio="xMidYMid slice" onerror="this.remove()"/></g></g>
     <circle r="29" fill="none" stroke="${p.colour}" stroke-width="4"/></g>
     <text x="${px}" y="${py-35}" font-size="14" font-weight="700" text-anchor="middle" fill="#1f2a24" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(p.name)}</text>`;
   });
