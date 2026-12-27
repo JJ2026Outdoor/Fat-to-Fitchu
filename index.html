@@ -30,7 +30,7 @@ a.log{display:inline-block;background:#2f6b4f;color:#fff;text-decoration:none;bo
 <p class="sub" id="sub"></p>
 <div class="card warn" id="note" hidden></div>
 <p id="logwrap" hidden><a class="log" id="log" target="_blank" rel="noopener">Log my week</a></p>
-<section class="card"><h2>The race</h2><div id="map"></div><p class="sub" style="font-size:.75rem;margin:4px 0">Photo: <a href="https://commons.wikimedia.org/wiki/File:Salkantay_trek.jpg">Salkantay trek</a> by Apollo, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, cropped. Route heights: <a href="https://www.strava.com/routes/19184752">public Strava route</a>.</p><p class="sub" id="team"></p></section>
+<section class="card"><h2>The race</h2><div id="map"></div><p class="sub" style="font-size:.75rem;margin:4px 0">Photo: <a href="https://commons.wikimedia.org/wiki/File:Salkantay_trek.jpg">Salkantay trek</a> by Apollo, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, cropped. Route heights: <a href="https://www.strava.com/routes/19184752">public Strava route</a>.</p><p class="sub" id="team"></p><div id="medals" hidden></div></section>
 <section class="card"><h2>Leaderboard</h2><div id="tabs"></div><div id="board"></div></section>
 <section class="card"><h2>Metres climbed, week by week</h2><div id="weekly"></div></section>
 </main>
@@ -43,6 +43,8 @@ const CONFIG = {
   end: "2027-04-29",
   // Photo behind the route. If it fails to load, the drawn mountains show instead.
   photo: "https://commons.wikimedia.org/wiki/Special:FilePath/Salkantay_trek.jpg?width=1920",
+  lapKm: 62,        // a boot badge for every lap of this distance
+  trekClimb: 2200,  // climbing on the real walk, needed with lapKm for a Machu Picchu medal
   targetClimb: 15000 // metres per person to "reach" Machu Picchu
 };
 // ------------------------------
@@ -55,17 +57,17 @@ const altFromProfile=k=>{const t=k/PROFILE_KM*(PROFILE.length-1), i=Math.min(Mat
 // [km, height, name]. Places between the start and Aguas Calientes are positioned approximately.
 const ROUTE=[[0,"Soraypampa"],[5.6,"Salkantay Pass"],[20,"Chaullay"],[37,"Lucmabamba"],[43,"Llactapata"],[49,"Hidroeléctrica"],[PROFILE_KM,"Aguas Calientes"]]
   .map(([k,n])=>[k,altFromProfile(k),n]).concat([[62,2430,"Machu Picchu"]]);
-const METRICS = {climb:["Metres climbed"," m"],steps:["Steps",""],long:["Longest activity"," h"]};
-const SAMPLE = `Name,Week ending,Steps,Metres climbed,Longest activity (hours)
-Fat Man,2027-01-10,62000,850,4
-Fit Man,2027-01-10,81000,520,3
-Captain Marvel,2027-01-10,54000,700,5
-Fat Man,2027-01-17,70000,1100,5
-Fit Man,2027-01-17,90000,640,3.5
-Captain Marvel,2027-01-17,48000,900,4
-Fat Man,2027-01-24,66000,980,4.5
-Fit Man,2027-01-24,77000,800,4
-Captain Marvel,2027-01-24,59000,1250,6`;
+const METRICS = {dist:["Distance"," km"],climb:["Metres climbed"," m"],steps:["Steps",""],long:["Longest activity"," h"]};
+const SAMPLE = `Name,Week ending,Steps,Metres climbed,Longest activity (hours),Distance this week (km)
+Fat Man,2027-01-10,62000,850,4,41
+Fit Man,2027-01-10,81000,520,3,55
+Captain Marvel,2027-01-10,54000,700,5,36
+Fat Man,2027-01-17,70000,1100,5,47
+Fit Man,2027-01-17,90000,640,3.5,60
+Captain Marvel,2027-01-17,48000,900,4,33
+Fat Man,2027-01-24,66000,980,4.5,45
+Fit Man,2027-01-24,77000,800,4,52
+Captain Marvel,2027-01-24,59000,1250,6,40`;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => "&#"+c.charCodeAt(0)+";");
 const fmt = n => n.toLocaleString("en-GB");
@@ -90,21 +92,23 @@ function load(text){
   const [head,...rows]=parseCSV(text);
   const col=p=>head.findIndex(h=>h.trim().toLowerCase().startsWith(p));
   const ix={name:col("name"),week:col("week"),steps:col("steps"),climb:col("metres"),long:col("longest")};
+  const distCol=col("distance");
   if(Object.values(ix).some(i=>i<0)) throw new Error("Sheet column headings don't match");
   const latest=new Map(); // a resubmitted week replaces the earlier entry
   for(const r of rows){
     const name=(r[ix.name]||"").trim(), week=isoDate(r[ix.week]||"");
     if(!name||week<CONFIG.start||week>CONFIG.end) continue;
     const num=k=>Math.max(0,Number(String(r[ix[k]]).replace(/,/g,""))||0);
-    latest.set(name+"|"+week,{name,week,steps:num("steps"),climb:num("climb"),long:num("long")});
+    latest.set(name+"|"+week,{name,week,steps:num("steps"),climb:num("climb"),long:num("long"),
+      dist:distCol<0?0:Math.max(0,Number(String(r[distCol]||"").replace(/,/g,""))||0)});
   }
   return [...latest.values()];
 }
 function totals(entries){
   const p={};
   for(const e of entries){
-    const t=p[e.name]??={name:e.name,steps:0,climb:0,long:0};
-    t.steps+=e.steps; t.climb+=e.climb; t.long=Math.max(t.long,e.long);
+    const t=p[e.name]??={name:e.name,steps:0,climb:0,long:0,dist:0};
+    t.steps+=e.steps; t.dist=Math.round((t.dist+e.dist)*10)/10; t.climb+=e.climb; t.long=Math.max(t.long,e.long);
   }
   return Object.values(p).sort((a,b)=>a.name.localeCompare(b.name))
     .map((t,i)=>({...t,colour:COLOURS[i%COLOURS.length]}));
@@ -138,6 +142,45 @@ const FACES={
 };
 function face(p){
   return FACES[p.name]||`<text y="6" font-size="18" font-weight="700" text-anchor="middle" fill="${p.colour}">${esc(p.name.slice(-1))}</text>`;
+}
+// Awards. Whoever gets a level in the earliest week takes gold, then silver, then bronze; same week ties.
+const AWARDS={
+  summit:{icon:"🏔️",name:"Summit medal",need:()=>`Climb ${fmt(CONFIG.targetClimb)} m`,level:t=>t.climb/CONFIG.targetClimb},
+  trek:{icon:"🏛️",name:"Machu Picchu medal",need:()=>`Walk ${CONFIG.lapKm} km and climb ${fmt(CONFIG.trekClimb)} m`,
+    level:t=>Math.min(t.dist/CONFIG.lapKm,t.climb/CONFIG.trekClimb)},
+  boot:{icon:"🥾",name:"Boot badge",need:()=>`Walk ${CONFIG.lapKm} km`,level:t=>t.dist/CONFIG.lapKm}
+};
+const RANKS=[["Gold","#e8b923"],["Silver","#aeb6bf"],["Bronze","#c07a3e"]];
+function awardMedals(entries,people){
+  people.forEach(p=>p.medals=[]);
+  for(const [key,a] of Object.entries(AWARDS)){
+    const earned=[];
+    for(const p of people){
+      const t={climb:0,dist:0}; let have=0;
+      for(const e of entries.filter(e=>e.name==p.name).sort((x,y)=>x.week.localeCompare(y.week))){
+        t.climb+=e.climb; t.dist+=e.dist;
+        const now=Math.floor(a.level(t)+1e-9);
+        while(have<now) earned.push({p,key,number:++have,week:e.week});
+      }
+    }
+    for(const m of earned){
+      m.rank=Math.min(2,earned.filter(o=>o.number==m.number&&o.week<m.week).length);
+      m.p.medals.push(m);
+    }
+  }
+}
+let chosen=null;
+function showMedals(p){
+  chosen=p.name;
+  const box=document.getElementById("medals");
+  const date=w=>w.split("-").reverse().join("/");
+  box.hidden=false;
+  box.innerHTML=`<h2>${esc(p.name)}'s medals and badges</h2>`+Object.entries(AWARDS).map(([key,a])=>{
+    const mine=p.medals.filter(m=>m.key==key);
+    return `<p style="margin:10px 0 4px"><strong>${a.icon} ${a.name}</strong> × ${mine.length} <span class="sub">(${a.need()})</span></p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">${mine.map(m=>{const [label,c]=RANKS[m.rank];
+        return `<div style="text-align:center;font-size:.75rem"><div style="width:52px;height:52px;margin:auto;border-radius:50%;background:${c};border:3px solid #fff;box-shadow:0 0 0 2px ${c};display:grid;place-items:center;font-size:1.5rem">${a.icon}</div>${label} #${m.number}<br>${date(m.week)}</div>`}).join("")||'<span class="sub">None yet</span>'}</div>`;
+  }).join("");
 }
 function drawMap(people){
   const W=860,H=400,BASE=345,end=ROUTE.at(-1)[0];
@@ -189,19 +232,23 @@ function drawMap(people){
   });
   const placed=[];
   [...people].sort((a,b)=>a.climb-b.climb).forEach(p=>{
-    const k=Math.min(p.climb/CONFIG.targetClimb,1)*end, gy=groundY(k);
+    const k=(p.climb%CONFIG.targetClimb)/CONFIG.targetClimb*end, gy=groundY(k);
     // walkers who are close together fan out sideways so every face stays visible
     const py=Math.max(56,gy-48), clamp=v=>Math.min(W-55,Math.max(55,v));
     const px=[0,105,-105,210,-210,315,-315].map(d=>clamp(x(k)+d))
       .find(v=>!placed.some(q=>Math.abs(q.x-v)<100&&Math.abs(q.y-py)<75))??clamp(x(k));
     placed.push({x:px,y:py});
     s+=`<line x1="${x(k)}" y1="${gy}" x2="${px}" y2="${py}" stroke="${p.colour}" stroke-width="3"/>
-    <g transform="translate(${px},${py})"><title>${esc(p.name)}: ${fmt(p.climb)} m</title><circle r="29" fill="#fff"/>
+    <g class="walker" data-name="${esc(p.name)}" tabindex="0" role="button" aria-label="${esc(p.name)}: show medals" style="cursor:pointer" transform="translate(${px},${py})"><title>${esc(p.name)}: ${fmt(p.climb)} m</title><circle r="29" fill="#fff"/>
     <g transform="scale(.7)"><g clip-path="url(#head)"><circle r="40" fill="#dcebf5"/>${face(p)}<image href="faces/${p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-")}.png" x="-40" y="-40" width="80" height="80" preserveAspectRatio="xMidYMid slice" onerror="this.remove()"/></g></g>
     <circle r="29" fill="none" stroke="${p.colour}" stroke-width="4"/></g>
     <text x="${px}" y="${py-35}" font-size="14" font-weight="700" text-anchor="middle" fill="#1f2a24" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(p.name)}</text>`;
   });
   document.getElementById("map").innerHTML=s+"</svg>";
+  document.querySelectorAll("#map .walker").forEach(g=>{
+    const open=()=>showMedals(people.find(p=>p.name==g.dataset.name));
+    g.onclick=open; g.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();open()}};
+  });
 }
 function drawBoard(people,key){
   const [,unit]=METRICS[key], max=Math.max(1,...people.map(p=>p[key]));
@@ -236,14 +283,15 @@ const note=m=>{const n=document.getElementById("note");n.hidden=false;n.textCont
   }catch(e){ note("Couldn't load the sheet: "+e.message); return }
   if(!entries.length){ note("No entries yet for the challenge dates."); }
   const people=totals(entries);
+  awardMedals(entries,people);
   drawMap(people);
   if(!people.length) return;
   const [lead,second]=[...people].sort((a,b)=>b.climb-a.climb);
   const gap=second?lead.climb-second.climb:0;
-  document.getElementById("team").textContent=!lead.climb?"Nobody has set off yet.":
-    lead.climb>=CONFIG.targetClimb?`${people.filter(p=>p.climb>=CONFIG.targetClimb).map(p=>p.name).join(", ")} made it to Machu Picchu.`:
+  const laps=Math.floor(lead.climb/CONFIG.targetClimb);
+  document.getElementById("team").textContent=(!lead.climb?"Nobody has set off yet.":
     second&&!gap?"It's a tie for the lead.":
-    `${lead.name} is in front${second?` by ${fmt(gap)} m`:""}.`;
+    `${lead.name} is in front${second?` by ${fmt(gap)} m`:""}${laps?`, on lap ${laps+1}`:""}.`)+" Tap a face to see medals.";
   const tabs=document.getElementById("tabs");
   for(const [k,[label]] of Object.entries(METRICS)){
     const b=document.createElement("button");b.textContent=label;b.dataset.k=k;b.onclick=()=>drawBoard(people,k);tabs.append(b);

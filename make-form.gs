@@ -9,6 +9,7 @@ function makeForm() {
   number('Steps this week', 500000);
   number('Metres climbed this week', 10000);
   number('Longest activity (hours)', 24);
+  number('Distance this week (km)', 1000);
   const sheet = SpreadsheetApp.create('Fat to Fitchu - data');
   form.setDestination(FormApp.DestinationType.SPREADSHEET, sheet.getId());
   Logger.log('Form: ' + form.getPublishedUrl());
