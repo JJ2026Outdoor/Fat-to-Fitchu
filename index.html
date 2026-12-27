@@ -30,7 +30,7 @@ a.log{display:inline-block;background:#2f6b4f;color:#fff;text-decoration:none;bo
 <p class="sub" id="sub"></p>
 <div class="card warn" id="note" hidden></div>
 <p id="logwrap" hidden><a class="log" id="log" target="_blank" rel="noopener">Log my week</a></p>
-<section class="card"><h2>The race</h2><div id="map"></div><p class="sub" style="font-size:.75rem;margin:4px 0">Photo: <a href="https://commons.wikimedia.org/wiki/File:Salkantay_trek.jpg">Salkantay trek</a> by Apollo, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, cropped.</p><p class="sub" id="team"></p></section>
+<section class="card"><h2>The race</h2><div id="map"></div><p class="sub" style="font-size:.75rem;margin:4px 0">Photo: <a href="https://commons.wikimedia.org/wiki/File:Salkantay_trek.jpg">Salkantay trek</a> by Apollo, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, cropped. Route heights: <a href="https://www.strava.com/routes/19184752">public Strava route</a>.</p><p class="sub" id="team"></p></section>
 <section class="card"><h2>Leaderboard</h2><div id="tabs"></div><div id="board"></div></section>
 <section class="card"><h2>Metres climbed, week by week</h2><div id="weekly"></div></section>
 </main>
@@ -47,9 +47,14 @@ const CONFIG = {
 };
 // ------------------------------
 const COLOURS = ["#d1495b","#2e86ab","#e09f3e","#6a4c93","#2f6b4f","#8c5e34"];
-// Approximate km along route and altitude in metres. Check against your own itinerary.
-const ROUTE = [[0,3900,"Soraypampa"],[7,4630,"Salkantay Pass"],[21,2870,"Chaullay"],[36,2050,"Lucmabamba"],
-  [42,2750,"Llactapata"],[48,1850,"Hidroeléctrica"],[58,2050,"Aguas Calientes"],[61,2430,"Machu Picchu"]];
+// Heights in metres, evenly spaced over 60 km: from a public Strava route, Soraypampa to Aguas Calientes
+const PROFILE=[3887,3893,3901,3917,3932,3946,3975,3999,4021,4057,4091,4112,4141,4185,4225,4266,4313,4352,4395,4422,4450,4495,4541,4565,4584,4594,4565,4529,4488,4440,4392,4347,4301,4253,4206,4162,4119,4079,4044,4013,3986,3960,3940,3925,3910,3899,3892,3886,3881,3824,3768,3711,3654,3598,3598,3598,3598,3599,3599,3599,3500,3400,3301,3202,3103,3103,3103,3103,3103,3103,3104,3054,3003,2953,2903,2852,2859,2864,2869,2874,2876,2869,2859,2846,2831,2814,2795,2774,2759,2744,2732,2725,2721,2711,2703,2692,2679,2665,2650,2633,2617,2601,2587,2576,2569,2565,2563,2563,2532,2502,2472,2442,2411,2411,2411,2411,2411,2411,2411,2411,2380,2349,2318,2286,2255,2255,2255,2255,2255,2255,2255,2255,2255,2215,2175,2135,2095,2056,2056,2056,2056,2055,2054,2054,2051,2047,2040,2029,2019,2012,2006,2026,2048,2071,2091,2112,2112,2112,2195,2278,2361,2444,2528,2528,2528,2528,2528,2528,2585,2643,2701,2758,2816,2816,2742,2668,2595,2521,2448,2448,2449,2334,2219,2104,1989,1875,1871,1864,1854,1841,1826,1812,1800,1792,1785,1781,1782,1785,1793,1804,1816,1828,1842,1849,1855,1860,1863,1864,1864,1866,1868,1870,1872,1875,1878,1882,1886,1892,1899,1906,1915,1923,1931,1937,1941,1944,1956,1967,1978,1989,2001,2000,1999,2008,2017,2025,2035,2046,2046,2046];
+const PROFILE_KM=60.0;
+const altFromProfile=k=>{const t=k/PROFILE_KM*(PROFILE.length-1), i=Math.min(Math.floor(t),PROFILE.length-2);
+  return PROFILE[i]+(PROFILE[i+1]-PROFILE[i])*(t-i)};
+// [km, height, name]. Places between the start and Aguas Calientes are positioned approximately.
+const ROUTE=[[0,"Soraypampa"],[5.6,"Salkantay Pass"],[20,"Chaullay"],[37,"Lucmabamba"],[43,"Llactapata"],[49,"Hidroeléctrica"],[PROFILE_KM,"Aguas Calientes"]]
+  .map(([k,n])=>[k,altFromProfile(k),n]).concat([[62,2430,"Machu Picchu"]]);
 const METRICS = {climb:["Metres climbed"," m"],steps:["Steps",""],long:["Longest activity"," h"]};
 const SAMPLE = `Name,Week ending,Steps,Metres climbed,Longest activity (hours)
 Fat Man,2027-01-10,62000,850,4
@@ -137,13 +142,10 @@ function face(p){
 function drawMap(people){
   const W=860,H=400,BASE=345,end=ROUTE.at(-1)[0];
   const x=k=>40+k/end*(W-80), y=a=>130+(4700-a)/2900*180;
-  const altAt=k=>{for(let i=1;i<ROUTE.length;i++){const[a,b]=[ROUTE[i-1],ROUTE[i]];
-    if(k<=b[0]) return a[1]+(b[1]-a[1])*(k-a[0])/(b[0]-a[0])} return ROUTE.at(-1)[1]};
-  // rocky wobble that fades to nothing at each named place
-  const groundY=k=>{const i=Math.max(1,ROUTE.findIndex(r=>k<=r[0])), a=ROUTE[i-1][0], b=ROUTE[i][0];
-    const fade=Math.sin(Math.PI*(k-a)/(b-a));
-    return y(altAt(k))+fade*(Math.sin(k*1.9)*7+Math.sin(k*4.7)*4)};
-  const pts=[...new Set([...Array(245).keys()].map(i=>i/4).concat(ROUTE.map(r=>r[0]),end))]
+  // real profile up to Aguas Calientes, then a straight line up to Machu Picchu
+  const altAt=k=>k<=PROFILE_KM?altFromProfile(k):altFromProfile(PROFILE_KM)+(2430-altFromProfile(PROFILE_KM))*(k-PROFILE_KM)/(end-PROFILE_KM);
+  const groundY=k=>y(altAt(k));
+  const pts=[...new Set([...Array(249).keys()].map(i=>i/4).concat(ROUTE.map(r=>r[0]),end))]
     .filter(k=>k<=end).sort((a,b)=>a-b).map(k=>x(k).toFixed(1)+","+groundY(k).toFixed(1)).join(" ");
   let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647-.5;
   const jag=(corners,rough,depth=6)=>{let line=corners;
