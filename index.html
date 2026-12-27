@@ -143,7 +143,7 @@ const FACES={
 function face(p){
   return FACES[p.name]||`<text y="6" font-size="18" font-weight="700" text-anchor="middle" fill="${p.colour}">${esc(p.name.slice(-1))}</text>`;
 }
-// Awards. Whoever gets a level in the earliest week takes gold, then silver, then bronze, then wood for everyone else; same week ties.
+// Awards. Fewest weeks from your own first logged week takes gold, then silver, bronze, and wood for the rest; equal times tie.
 const AWARDS={
   summit:{icon:"🏔️",name:"Summit medal",need:()=>`Climb ${fmt(CONFIG.targetClimb)} m`,level:t=>t.climb/CONFIG.targetClimb},
   trek:{icon:"🏛️",name:"Machu Picchu medal",need:()=>`Walk ${CONFIG.lapKm} km and climb ${fmt(CONFIG.trekClimb)} m`,
@@ -157,14 +157,16 @@ function awardMedals(entries,people){
     const earned=[];
     for(const p of people){
       const t={climb:0,dist:0}; let have=0;
-      for(const e of entries.filter(e=>e.name==p.name).sort((x,y)=>x.week.localeCompare(y.week))){
+      const mine=entries.filter(e=>e.name==p.name).sort((x,y)=>x.week.localeCompare(y.week));
+      for(const e of mine){
         t.climb+=e.climb; t.dist+=e.dist;
         const now=Math.floor(a.level(t)+1e-9);
-        while(have<now) earned.push({p,key,number:++have,week:e.week});
+        while(have<now) earned.push({p,key,number:++have,week:e.week,
+          weeks:Math.round((Date.parse(e.week)-Date.parse(mine[0].week))/6048e5)+1});
       }
     }
     for(const m of earned){
-      m.rank=Math.min(3,earned.filter(o=>o.number==m.number&&o.week<m.week).length);
+      m.rank=Math.min(3,earned.filter(o=>o.number==m.number&&o.weeks<m.weeks).length);
       m.p.medals.push(m);
     }
   }
@@ -179,7 +181,7 @@ function showMedals(p){
     const mine=p.medals.filter(m=>m.key==key);
     return `<p style="margin:10px 0 4px"><strong>${a.icon} ${a.name}</strong> × ${mine.length} <span class="sub">(${a.need()})</span></p>
       <div style="display:flex;flex-wrap:wrap;gap:8px">${mine.map(m=>{const [label,c]=RANKS[m.rank];
-        return `<div style="text-align:center;font-size:.75rem"><div style="width:52px;height:52px;margin:auto;border-radius:50%;background:${label=="Wood"?"repeating-radial-gradient(circle at 30% 40%,#a9784b 0 4px,#8b5a2b 4px 7px)":c};border:3px solid #fff;box-shadow:0 0 0 2px ${c};display:grid;place-items:center;font-size:1.5rem">${a.icon}</div>${label} #${m.number}<br>${date(m.week)}</div>`}).join("")||'<span class="sub">None yet</span>'}</div>`;
+        return `<div style="text-align:center;font-size:.75rem"><div style="width:52px;height:52px;margin:auto;border-radius:50%;background:${label=="Wood"?"repeating-radial-gradient(circle at 30% 40%,#a9784b 0 4px,#8b5a2b 4px 7px)":c};border:3px solid #fff;box-shadow:0 0 0 2px ${c};display:grid;place-items:center;font-size:1.5rem">${a.icon}</div>${label} #${m.number}<br>${date(m.week)}<br>in ${m.weeks} week${m.weeks>1?"s":""}</div>`}).join("")||'<span class="sub">None yet</span>'}</div>`;
   }).join("");
 }
 function drawMap(people){
