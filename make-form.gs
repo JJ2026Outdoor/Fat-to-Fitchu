@@ -1,6 +1,6 @@
 // Paste into script.google.com, change NAMES, then Run once.
 function makeForm() {
-  const NAMES = ['Walker 1', 'Walker 2', 'Walker 3']; // use nicknames
+  const NAMES = ['Fat Man', 'Fit Man', 'Captain Marvel']; // use nicknames
   const form = FormApp.create('Fat to Fitchu - weekly log');
   form.addListItem().setTitle('Name').setChoiceValues(NAMES).setRequired(true);
   form.addDateItem().setTitle('Week ending (Sunday)').setRequired(true);
