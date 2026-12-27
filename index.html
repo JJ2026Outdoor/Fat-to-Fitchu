@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Fat to Fitchu</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1f2a24;--mute:#66716a;--line:#ddd6c8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:16px}
+h1{margin:8px 0 0;font-size:1.7rem}h2{font-size:1.1rem;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.warn{background:#fff3c4;border-color:#e5c95a}
+svg{width:100%;height:auto;display:block}
+.row{display:grid;grid-template-columns:80px 1fr 90px;gap:8px;align-items:center;margin:7px 0}
+.track{background:#eee9dd;border-radius:6px;height:16px;overflow:hidden}
+.fill{height:100%;border-radius:6px}
+.val{text-align:right;font-variant-numeric:tabular-nums}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 14px;margin:0 6px 8px 0;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+a.log{display:inline-block;background:#2f6b4f;color:#fff;text-decoration:none;border-radius:8px;padding:10px 16px}
+</style>
+</head>
+<body>
+<main>
+<h1>Fat to Fitchu</h1>
+<p class="sub" id="sub"></p>
+<div class="card warn" id="note" hidden></div>
+<p id="logwrap" hidden><a class="log" id="log" target="_blank" rel="noopener">Log my week</a></p>
+<section class="card"><h2>The race</h2><div id="map"></div><p class="sub" id="team"></p></section>
+<section class="card"><h2>Leaderboard</h2><div id="tabs"></div><div id="board"></div></section>
+<section class="card"><h2>Metres climbed, week by week</h2><div id="weekly"></div></section>
+</main>
+<script>
+// ---- SETTINGS: edit these ----
+const CONFIG = {
+  csvUrl: "",        // published Google Sheet CSV link
+  formUrl: "",       // Google Form link
+  start: "2027-01-04",
+  end: "2027-04-29",
+  targetClimb: 15000 // metres per person to "reach" Machu Picchu
+};
+// ------------------------------
+const COLOURS = ["#d1495b","#2e86ab","#e09f3e","#6a4c93","#2f6b4f","#8c5e34"];
+// Approximate km along route and altitude in metres. Check against your own itinerary.
+const ROUTE = [[0,3900,"Soraypampa"],[7,4630,"Salkantay Pass"],[21,2870,"Chaullay"],[36,2050,"Lucmabamba"],
+  [42,2750,"Llactapata"],[48,1850,"Hidroeléctrica"],[58,2050,"Aguas Calientes"],[61,2430,"Machu Picchu"]];
+const METRICS = {climb:["Metres climbed"," m"],steps:["Steps",""],long:["Longest activity"," h"]};
+const SAMPLE = `Name,Week ending,Steps,Metres climbed,Longest activity (hours)
+Sample A,2027-01-10,62000,850,4
+Sample B,2027-01-10,81000,520,3
+Sample C,2027-01-10,54000,700,5
+Sample A,2027-01-17,70000,1100,5
+Sample B,2027-01-17,90000,640,3.5
+Sample C,2027-01-17,48000,900,4
+Sample A,2027-01-24,66000,980,4.5
+Sample B,2027-01-24,77000,800,4
+Sample C,2027-01-24,59000,1250,6`;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => "&#"+c.charCodeAt(0)+";");
+const fmt = n => n.toLocaleString("en-GB");
+
+function parseCSV(t){
+  const rows=[]; let row=[],cell="",q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){ if(c=='"'&&t[i+1]=='"'){cell+='"';i++} else if(c=='"') q=false; else cell+=c }
+    else if(c=='"') q=true;
+    else if(c==','){row.push(cell);cell=""}
+    else if(c=='\n'){row.push(cell);rows.push(row);row=[];cell=""}
+    else if(c!='\r') cell+=c }
+  if(cell||row.length){row.push(cell);rows.push(row)}
+  return rows;
+}
+function isoDate(s){ // accepts 2027-01-10 or 10/01/2027
+  let m=s.match(/^(\d{4})-(\d\d)-(\d\d)/); if(m) return m[0];
+  m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return m? `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}` : "";
+}
+function load(text){
+  const [head,...rows]=parseCSV(text);
+  const col=p=>head.findIndex(h=>h.trim().toLowerCase().startsWith(p));
+  const ix={name:col("name"),week:col("week"),steps:col("steps"),climb:col("metres"),long:col("longest")};
+  if(Object.values(ix).some(i=>i<0)) throw new Error("Sheet column headings don't match");
+  const latest=new Map(); // a resubmitted week replaces the earlier entry
+  for(const r of rows){
+    const name=(r[ix.name]||"").trim(), week=isoDate(r[ix.week]||"");
+    if(!name||week<CONFIG.start||week>CONFIG.end) continue;
+    const num=k=>Math.max(0,Number(String(r[ix[k]]).replace(/,/g,""))||0);
+    latest.set(name+"|"+week,{name,week,steps:num("steps"),climb:num("climb"),long:num("long")});
+  }
+  return [...latest.values()];
+}
+function totals(entries){
+  const p={};
+  for(const e of entries){
+    const t=p[e.name]??={name:e.name,steps:0,climb:0,long:0};
+    t.steps+=e.steps; t.climb+=e.climb; t.long=Math.max(t.long,e.long);
+  }
+  return Object.values(p).sort((a,b)=>a.name.localeCompare(b.name))
+    .map((t,i)=>({...t,colour:COLOURS[i%COLOURS.length]}));
+}
+function drawMap(people){
+  const W=860,H=340,end=ROUTE.at(-1)[0];
+  const x=k=>40+k/end*(W-80), y=a=>60+(4700-a)/2900*200;
+  const altAt=k=>{for(let i=1;i<ROUTE.length;i++){const[a,b]=[ROUTE[i-1],ROUTE[i]];
+    if(k<=b[0]) return a[1]+(b[1]-a[1])*(k-a[0])/(b[0]-a[0])} return ROUTE.at(-1)[1]};
+  const pts=ROUTE.map(r=>x(r[0])+","+y(r[1])).join(" ");
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Salkantay route profile showing each walker">
+  <polygon points="${x(0)},285 ${pts} ${x(end)},285" fill="#e5ebdd"/>
+  <polyline points="${pts}" fill="none" stroke="#2f6b4f" stroke-width="3"/>`;
+  ROUTE.forEach(([k,a,n],i)=>{
+    s+=`<circle cx="${x(k)}" cy="${y(a)}" r="4" fill="#1f2a24"/>
+    <line x1="${x(k)}" y1="${y(a)}" x2="${x(k)}" y2="${i%2?308:288}" stroke="#c9c2b0" stroke-dasharray="3 3"/>
+    <text x="${x(k)}" y="${i%2?322:302}" font-size="12" text-anchor="${i==0?"start":i==ROUTE.length-1?"end":"middle"}">${n}</text>`;
+  });
+  [...people].sort((a,b)=>a.climb-b.climb).forEach((p,i)=>{
+    const k=Math.min(p.climb/CONFIG.targetClimb,1)*end, px=x(k), py=y(altAt(k)), ly=18+i%4*14;
+    s+=`<line x1="${px}" y1="${ly+4}" x2="${px}" y2="${py}" stroke="${p.colour}" stroke-width="1.5"/>
+    <circle cx="${px}" cy="${py}" r="9" fill="${p.colour}" stroke="#fff" stroke-width="2"/>
+    <text x="${px}" y="${ly}" font-size="13" font-weight="700" fill="${p.colour}" text-anchor="middle">${esc(p.name)}</text>`;
+  });
+  document.getElementById("map").innerHTML=s+"</svg>";
+}
+function drawBoard(people,key){
+  const [,unit]=METRICS[key], max=Math.max(1,...people.map(p=>p[key]));
+  document.getElementById("board").innerHTML=[...people].sort((a,b)=>b[key]-a[key]).map(p=>
+    `<div class="row"><strong>${esc(p.name)}</strong><div class="track"><div class="fill" style="width:${p[key]/max*100}%;background:${p.colour}"></div></div><span class="val">${fmt(p[key])}${unit}</span></div>`).join("");
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k==key));
+}
+function drawWeekly(entries,people){
+  const weeks=[...new Set(entries.map(e=>e.week))].sort(), W=860,H=240;
+  const max=Math.max(1,...entries.map(e=>e.climb)), gw=(W-60)/Math.max(weeks.length,4), bw=gw*.8/people.length;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly metres climbed"><line x1="50" y1="200" x2="${W}" y2="200" stroke="#999"/>
+  <text x="44" y="24" font-size="12" text-anchor="end">${fmt(max)}</text><text x="44" y="204" font-size="12" text-anchor="end">0</text>`;
+  weeks.forEach((w,i)=>{
+    people.forEach((p,j)=>{const e=entries.find(e=>e.name==p.name&&e.week==w), h=e?e.climb/max*180:0;
+      s+=`<rect x="${55+i*gw+j*bw}" y="${200-h}" width="${bw-2}" height="${h}" fill="${p.colour}"><title>${esc(p.name)}: ${e?e.climb:0} m</title></rect>`});
+    s+=`<text x="${55+i*gw+gw*.4}" y="220" font-size="11" text-anchor="middle">${w.slice(8)}/${w.slice(5,7)}</text>`;
+  });
+  document.getElementById("weekly").innerHTML=s+"</svg>";
+}
+const note=m=>{const n=document.getElementById("note");n.hidden=false;n.textContent=m};
+
+(async()=>{
+  const days=Math.ceil((new Date("2027-04-30")-new Date())/864e5);
+  document.getElementById("sub").textContent=(days>0?`${days} days until we fly. `:"")+`Climb ${fmt(CONFIG.targetClimb)} m to reach Machu Picchu.`;
+  if(/^https:/.test(CONFIG.formUrl)){document.getElementById("log").href=CONFIG.formUrl;document.getElementById("logwrap").hidden=false}
+  let entries;
+  try{
+    if(CONFIG.csvUrl){
+      const r=await fetch(CONFIG.csvUrl,{cache:"no-store"}); if(!r.ok) throw new Error("HTTP "+r.status);
+      entries=load(await r.text());
+    } else { entries=load(SAMPLE); note("Sample data: these walkers and numbers are made up. Add your sheet link to go live."); }
+  }catch(e){ note("Couldn't load the sheet: "+e.message); return }
+  if(!entries.length){ note("No entries yet for the challenge dates."); }
+  const people=totals(entries);
+  drawMap(people);
+  if(!people.length) return;
+  const [lead,second]=[...people].sort((a,b)=>b.climb-a.climb);
+  const gap=second?lead.climb-second.climb:0;
+  document.getElementById("team").textContent=!lead.climb?"Nobody has set off yet.":
+    lead.climb>=CONFIG.targetClimb?`${people.filter(p=>p.climb>=CONFIG.targetClimb).map(p=>p.name).join(", ")} made it to Machu Picchu.`:
+    second&&!gap?"It's a tie for the lead.":
+    `${lead.name} is in front${second?` by ${fmt(gap)} m`:""}.`;
+  const tabs=document.getElementById("tabs");
+  for(const [k,[label]] of Object.entries(METRICS)){
+    const b=document.createElement("button");b.textContent=label;b.dataset.k=k;b.onclick=()=>drawBoard(people,k);tabs.append(b);
+  }
+  drawBoard(people,"climb"); drawWeekly(entries,people);
+})();
+</script>
+</body>
+</html>
