@@ -102,17 +102,32 @@ function totals(entries){
   return Object.values(p).sort((a,b)=>a.name.localeCompare(b.name))
     .map((t,i)=>({...t,colour:COLOURS[i%COLOURS.length]}));
 }
-// Original cartoon faces, drawn in a circle of radius 20 around 0,0
-const eyes='<circle cx="-6" cy="-3" r="2.2" fill="#222"/><circle cx="6" cy="-3" r="2.2" fill="#222"/>';
+// Original cartoon faces, drawn inside a circle of radius 40 around 0,0
+const eye=(x,iris)=>`<ellipse cx="${x}" cy="-4" rx="5" ry="3.4" fill="#fff"/><circle cx="${x}" cy="-4" r="2.7" fill="${iris}"/>
+  <circle cx="${x}" cy="-4" r="1.3" fill="#111"/><circle cx="${x+1}" cy="-5" r=".8" fill="#fff"/>
+  <path d="M${x-5.5} -5Q${x} -10 ${x+5.5} -5" fill="none" stroke="#3a2418" stroke-width="1.3"/>`;
+const head=(skin,shade,shape)=>`<path d="M-10 14h20v18q-10 6 -20 0Z" fill="${shade}"/>
+  <ellipse cx="-22" cy="-1" rx="4.5" ry="7" fill="${shade}"/><ellipse cx="22" cy="-1" rx="4.5" ry="7" fill="${shade}"/>
+  <path d="${shape}" fill="${skin}"/><path d="M2 -6Q1 4 -3 8Q0 11 5 8" fill="none" stroke="${shade}" stroke-width="2" stroke-linecap="round"/>`;
+const shirt=c=>`<path d="M-34 44Q-28 26 -10 26Q0 34 10 26Q28 26 34 44Z" fill="${c}"/>`;
 const FACES={
-  "Fat Man":`<ellipse cy="2" rx="17" ry="15" fill="#f2c29b"/>${eyes}
-    <circle cx="-11" cy="4" r="3.5" fill="#e9967a"/><circle cx="11" cy="4" r="3.5" fill="#e9967a"/>
-    <path d="M-9 7Q-4 3 0 6Q4 3 9 7Q4 10 0 8Q-4 10 -9 7Z" fill="#6b4226"/><path d="M-4 12Q0 15 4 12" fill="none" stroke="#222" stroke-width="1.6"/>`,
-  "Fit Man":`<circle cy="1" r="15" fill="#d9a06f"/><path d="M-14 -6Q-10 -18 0 -16Q11 -18 14 -6Z" fill="#3b2a1a"/>
-    <rect x="-15" y="-10" width="30" height="5" rx="2" fill="#e63946"/>${eyes}<path d="M-8 6Q0 14 8 6Z" fill="#fff" stroke="#222" stroke-width="1.5"/>`,
-  "Captain Marvel":`<circle cy="2" r="15" fill="#f5d0b0"/>${eyes}<path d="M-7 8Q0 13 7 8" fill="none" stroke="#222" stroke-width="1.8"/>
-    <path d="M-14 -7Q-15 -19 0 -19Q15 -19 14 -7Z" fill="#fff" stroke="#1d3557" stroke-width="1.5"/>
-    <rect x="-15" y="-9" width="30" height="4" rx="2" fill="#1d3557"/><circle cy="-13" r="2.5" fill="#e0a800"/>`
+  "Fat Man":shirt("#2f4858")+head("#eeb98f","#d99b72","M-23 -8Q-23 -28 0 -28Q23 -28 23 -8Q27 10 17 21Q0 32 -17 21Q-27 10 -23 -8Z")+
+    `<path d="M-23 -8Q-24 -31 0 -31Q24 -31 23 -8Q19 -20 10 -21Q0 -17 -10 -21Q-19 -20 -23 -8Z" fill="#6b4a32"/>
+    <path d="M-22 4Q-20 28 0 29Q20 28 22 4Q15 14 9 12Q0 9 -9 12Q-15 14 -22 4Z" fill="#7a5238" opacity=".8"/>
+    <path d="M-14 -12q6 -4 11 0M3 -12q5 -4 11 0" fill="none" stroke="#5a3a26" stroke-width="2.4" stroke-linecap="round"/>
+    ${eye(-9,"#5b7f95")}${eye(9,"#5b7f95")}<path d="M-9 16Q0 23 9 16Q0 18 -9 16Z" fill="#fff" stroke="#8c4a3c" stroke-width="1.4"/>`,
+  "Fit Man":shirt("#1b7f5c")+head("#d29a6c","#b57c52","M-21 -8Q-21 -28 0 -28Q21 -28 21 -8Q21 10 12 20Q0 28 -12 20Q-21 10 -21 -8Z")+
+    `<path d="M-22 -8Q-26 -34 2 -33Q24 -34 22 -8Q18 -22 8 -22Q-8 -18 -16 -23Q-20 -18 -22 -8Z" fill="#2b1d14"/>
+    <path d="M-21 -17Q0 -23 21 -17L21 -12Q0 -17 -21 -12Z" fill="#d62839"/>
+    <path d="M-14 -9q5 -3 10 0M4 -9q5 -3 10 0" fill="none" stroke="#2b1d14" stroke-width="2" stroke-linecap="round"/>
+    ${eye(-9,"#5a3a22")}${eye(9,"#5a3a22")}<path d="M-9 13Q0 24 9 13Z" fill="#fff" stroke="#8c4a3c" stroke-width="1.4"/>`,
+  "Captain Marvel":`<path d="M-27 34Q-36 6 -27 -14Q-18 -36 2 -35Q27 -35 29 -10Q36 12 28 34Q16 40 12 24L-12 24Q-16 40 -27 34Z" fill="#e8b93e"/>`+
+    shirt("#6d597a")+head("#f6cfae","#e2ab88","M-20 -8Q-20 -27 0 -27Q20 -27 20 -8Q20 9 10 19Q0 26 -10 19Q-20 9 -20 -8Z")+
+    `<path d="M-22 -2Q-27 -33 3 -32Q25 -31 23 -2Q17 -12 14 -22Q4 -10 -14 -9Q-19 -7 -22 -2Z" fill="#f4cc55"/>
+    <path d="M-19 -16Q-8 -30 10 -28M-24 6Q-28 20 -23 31M24 6Q29 20 25 31" fill="none" stroke="#fbe391" stroke-width="2" stroke-linecap="round"/>
+    <path d="M-14 -10q5 -3 10 -1M4 -11q5 -2 10 1" fill="none" stroke="#a87b2c" stroke-width="1.5" stroke-linecap="round"/>
+    ${eye(-9,"#3f7fc4")}${eye(9,"#3f7fc4")}<circle cx="-13" cy="7" r="4" fill="#ee8f88" opacity=".35"/><circle cx="13" cy="7" r="4" fill="#ee8f88" opacity=".35"/>
+    <path d="M-8 14Q-3 11 0 13Q3 11 8 14Q0 22 -8 14Z" fill="#c4525c"/><path d="M-7 14.5Q0 16 7 14.5" fill="none" stroke="#8f3340" stroke-width=".9"/>`
 };
 function face(p){
   return FACES[p.name]||`<text y="6" font-size="18" font-weight="700" text-anchor="middle" fill="${p.colour}">${esc(p.name.slice(-1))}</text>`;
@@ -128,15 +143,38 @@ function drawMap(people){
     return y(altAt(k))+fade*(Math.sin(k*1.9)*7+Math.sin(k*4.7)*4)};
   const pts=[...new Set([...Array(245).keys()].map(i=>i/4).concat(ROUTE.map(r=>r[0]),end))]
     .filter(k=>k<=end).sort((a,b)=>a-b).map(k=>x(k).toFixed(1)+","+groundY(k).toFixed(1)).join(" ");
-  const peak=(cx,top,half,fill)=>{const h=BASE-top, snow=.27, sx=half*snow, sy=top+h*snow;
-    return `<polygon points="${cx-half},${BASE} ${cx},${top} ${cx+half},${BASE}" fill="${fill}"/>
-    <polygon points="${cx},${top} ${cx+sx},${sy} ${cx+sx*.45},${sy-7} ${cx},${sy+6} ${cx-sx*.45},${sy-6} ${cx-sx},${sy}" fill="#fff"/>`};
+  let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647-.5;
+  const jag=(corners,rough,depth=6)=>{let line=corners;
+    for(let d=0;d<depth;d++){const next=[line[0]];
+      for(let i=1;i<line.length;i++){const[p,q]=[line[i-1],line[i]], len=q[0]-p[0];
+        next.push([(p[0]+q[0])/2,(p[1]+q[1])/2+rnd()*len*rough],q)} line=next} return line};
+  const path=l=>l.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");
+  const range=(corners,rough,fill)=>`<polygon points="0,${BASE} ${path(jag(corners,rough))} ${W},${BASE}" fill="${fill}"/>`;
+  // one big snow peak: lit left face, shadowed right face, ragged snow and gullies
+  const massif=(cx,top,half)=>{
+    const left=jag([[cx-half,BASE],[cx-half*.45,top+(BASE-top)*.45],[cx,top]],.32);
+    const right=jag([[cx,top],[cx+half*.35,top+(BASE-top)*.36],[cx+half,BASE]],.32);
+    const spine=jag([[cx,top],[cx+half*.12,top+(BASE-top)*.5],[cx-half*.02,BASE]],.25);
+    const outline=path(left.concat(right)), id="m"+Math.round(cx);
+    const snowline=jag([[cx-half,top+85],[cx-half*.3,top+55],[cx,top+100],[cx+half*.3,top+60],[cx+half,top+90]],.75);
+    let gullies="";
+    for(let i=-3;i<=3;i++) gullies+=`<polyline points="${path(jag([[cx+i*9,top+28+Math.abs(i)*9],[cx+i*34,top+125+rnd()*40]],.35,4))}" fill="none" stroke="#66728a" stroke-width="1.6" opacity=".55"/>`;
+    return `<clipPath id="${id}"><polygon points="${outline}"/></clipPath><g clip-path="url(#${id})">
+    <rect width="${W}" height="${BASE}" fill="url(#rock)"/>
+    <polygon points="0,0 ${W},0 ${W},${top+90} ${path([...snowline].reverse())} 0,${top+85}" fill="#fbfdff"/>${gullies}
+    <polygon points="${path(spine)} ${cx+half},${BASE} ${cx+half},${top}" fill="#24344f" opacity=".32"/></g>`};
+  const scenery=massif(150,105,230)+massif(690,125,210)+massif(420,62,270)
+    +range([[0,262],[130,225],[260,285],[400,240],[540,300],[690,232],[860,270]],.42,"#6f849c")
+    +`<rect y="245" width="${W}" height="100" fill="url(#haze)"/>`
+    +range([[0,305],[150,278],[300,325],[470,300],[640,335],[760,290],[860,305]],.34,"#4a6a5e");
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Salkantay mountain route showing each walker">
-  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ec5e8"/><stop offset="1" stop-color="#eaf5fb"/></linearGradient>
-  <clipPath id="frame"><rect width="${W}" height="${BASE}" rx="10"/></clipPath></defs>
-  <g clip-path="url(#frame)"><rect width="${W}" height="${BASE}" fill="url(#sky)"/><circle cx="790" cy="55" r="24" fill="#ffd966"/>
-  ${peak(110,120,230,"#a9b8cc")}${peak(330,70,250,"#8d9db5")}${peak(560,150,210,"#a9b8cc")}${peak(760,120,220,"#8d9db5")}
-  <polygon points="0,${BASE} 0,${groundY(0)} ${pts} ${W},${groundY(end)} ${W},${BASE}" fill="#5f8a55"/></g>
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f7fc0"/><stop offset=".65" stop-color="#bcdcf0"/><stop offset="1" stop-color="#f6e8d5"/></linearGradient>
+  <linearGradient id="rock" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="${BASE}"><stop offset="0" stop-color="#8d96a8"/><stop offset="1" stop-color="#56647a"/></linearGradient>
+  <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8f1f7" stop-opacity="0"/><stop offset="1" stop-color="#e8f1f7" stop-opacity=".6"/></linearGradient>
+  <linearGradient id="land" gradientUnits="userSpaceOnUse" x1="0" y1="140" x2="0" y2="${BASE}"><stop offset="0" stop-color="#8a7a5c"/><stop offset=".45" stop-color="#5d7a45"/><stop offset="1" stop-color="#2e4a2c"/></linearGradient>
+  <clipPath id="frame"><rect width="${W}" height="${BASE}" rx="10"/></clipPath><clipPath id="head"><circle r="40"/></clipPath></defs>
+  <g clip-path="url(#frame)"><rect width="${W}" height="${BASE}" fill="url(#sky)"/>${scenery}
+  <polygon points="0,${BASE} 0,${groundY(0)} ${pts} ${W},${groundY(end)} ${W},${BASE}" fill="url(#land)"/></g>
   <polyline points="${pts}" fill="none" stroke="#5a3d24" stroke-width="4" stroke-dasharray="9 4"/>`;
   ROUTE.forEach(([k,a,n],i)=>{
     s+=`<circle cx="${x(k)}" cy="${y(a)}" r="4.5" fill="#fff" stroke="#1f2a24" stroke-width="2"/>
@@ -147,13 +185,15 @@ function drawMap(people){
   [...people].sort((a,b)=>a.climb-b.climb).forEach(p=>{
     const k=Math.min(p.climb/CONFIG.targetClimb,1)*end, gy=groundY(k);
     // walkers who are close together fan out sideways so every face stays visible
-    const py=Math.max(52,gy-40), clamp=v=>Math.min(W-55,Math.max(55,v));
+    const py=Math.max(56,gy-48), clamp=v=>Math.min(W-55,Math.max(55,v));
     const px=[0,105,-105,210,-210,315,-315].map(d=>clamp(x(k)+d))
-      .find(v=>!placed.some(q=>Math.abs(q.x-v)<100&&Math.abs(q.y-py)<62))??clamp(x(k));
+      .find(v=>!placed.some(q=>Math.abs(q.x-v)<100&&Math.abs(q.y-py)<75))??clamp(x(k));
     placed.push({x:px,y:py});
     s+=`<line x1="${x(k)}" y1="${gy}" x2="${px}" y2="${py}" stroke="${p.colour}" stroke-width="3"/>
-    <g transform="translate(${px},${py})"><title>${esc(p.name)}: ${fmt(p.climb)} m</title><circle r="22" fill="#fff" stroke="${p.colour}" stroke-width="4"/>${face(p)}</g>
-    <text x="${px}" y="${py-27}" font-size="14" font-weight="700" text-anchor="middle" fill="#1f2a24" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(p.name)}</text>`;
+    <g transform="translate(${px},${py})"><title>${esc(p.name)}: ${fmt(p.climb)} m</title><circle r="29" fill="#fff"/>
+    <g transform="scale(.7)"><g clip-path="url(#head)"><circle r="40" fill="#dcebf5"/>${face(p)}</g></g>
+    <circle r="29" fill="none" stroke="${p.colour}" stroke-width="4"/></g>
+    <text x="${px}" y="${py-35}" font-size="14" font-weight="700" text-anchor="middle" fill="#1f2a24" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(p.name)}</text>`;
   });
   document.getElementById("map").innerHTML=s+"</svg>";
 }
